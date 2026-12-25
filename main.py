@@ -7,6 +7,7 @@ variable is not set. The output directory is created if it does not exist.
 """
 
 import os
+import tempfile
 from pathlib import Path
 
 TAGLINE = (
@@ -15,10 +16,37 @@ TAGLINE = (
 )
 
 
+def write_entry(output_dir: Path) -> None:
+    """Write entry.txt atomically.
+
+    The content goes to a temp file in the same directory first and is
+    then moved over entry.txt with os.replace, so a crash or timeout
+    mid-write can never leave a partial or empty entry.txt behind:
+    readers see either the complete old file or the complete new one.
+    """
+    target = output_dir / "entry.txt"
+    fd, tmp_name = tempfile.mkstemp(
+        dir=output_dir, prefix=".entry.", suffix=".tmp"
+    )
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as tmp:
+            tmp.write(TAGLINE + "\n")
+            tmp.flush()
+            os.fsync(tmp.fileno())
+        os.replace(tmp_name, target)
+    except BaseException:
+        # Never leave a stray temp file in the output directory.
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
+
+
 def main() -> None:
     output_dir = Path(os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output")
     output_dir.mkdir(parents=True, exist_ok=True)
-    (output_dir / "entry.txt").write_text(TAGLINE + "\n", encoding="utf-8")
+    write_entry(output_dir)
     print(TAGLINE)
 
 
