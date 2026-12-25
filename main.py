@@ -33,6 +33,10 @@ def write_entry(output_dir: Path) -> None:
             tmp.write(TAGLINE + "\n")
             tmp.flush()
             os.fsync(tmp.fileno())
+        # mkstemp creates the temp file mode 0600; the grader must be able
+        # to read entry.txt, so make it world-readable before the rename
+        # (os.replace preserves the temp file's mode).
+        os.chmod(tmp_name, 0o644)
         os.replace(tmp_name, target)
     except BaseException:
         # Never leave a stray temp file in the output directory.
