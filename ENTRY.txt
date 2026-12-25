@@ -1,0 +1,1 @@
+Second place is a bug: an AI agent that hunts, builds, and wins make.fun coding bounties.
